@@ -1,15 +1,3 @@
----
-title: Agent Watson
-emoji: 🕵️
-colorFrom: red
-colorTo: indigo
-sdk: docker
-app_port: 8000
-pinned: false
-license: mit
-short_description: AI research agent that follows the evidence
----
-
 # Agent Watson
 
 **AI research agent — it follows the evidence.**
