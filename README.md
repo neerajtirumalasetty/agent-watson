@@ -117,6 +117,8 @@ render.yaml      one-click Render blueprint (set GROQ_API_KEY in dashboard)
 
 ## Deployment
 
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/neerajtirumalasetty/agent-watson)
+
 The app is a single FastAPI process with a Dockerfile and a Render blueprint.
 On any host: set `GROQ_API_KEY` (optional but recommended), run
 `uvicorn app.main:app --host 0.0.0.0 --port $PORT`.
