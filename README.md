@@ -2,6 +2,8 @@
 
 **AI research agent — it follows the evidence.**
 
+**Live demo:** https://agent-watson-cvav.onrender.com
+
 Agent Watson takes a research question, plans search angles, retrieves a bounded set of
 real web sources, extracts passages, and produces a structured report where **every
 claim carries claim-level citations** that are verified against the actual source
