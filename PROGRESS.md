@@ -78,6 +78,13 @@ UI: http://127.0.0.1:8000 · API docs: http://127.0.0.1:8000/docs
 - JS regex has no `(?s)` inline flag (that's .NET/Python) — use the `/s` flag or `[\s\S]`.
 - Node one-liner trick for frontend testing: extract the `<script>` block from index.html, `eval` the needed functions with a `document.createElement` stub for `esc()`, and run them against live `/research/{id}` JSON (see cfMark: mark-balance + text-drift + XSS assertions).
 
+## Resume / deployment status (Dec 31, 2026)
+- Renamed to **Agent Watson** ("AI research agent — it follows the evidence"; Sherlock's-analyst + IBM Watson nod). Renamed in: index.html title/h1 (+`.tagline` CSS), main.py FastAPI title, `__init__.py`, scraper UA, README. Folder still `research-agent`.
+- GitHub: **https://github.com/neerajtirumalasetty/agent-watson** (public) — pushed via saved Windows credential (`git:https://github.com`, works for API too). Commits: `8df37e0` initial, `a51810c` Render button, `00faa5d` HF Spaces metadata. No secrets committed (verified remote tree).
+- Dockerfile + `.dockerignore` + `render.yaml` (Render blueprint: docker runtime, free plan, healthCheckPath /health, GROQ_API_KEY sync:false) ready in repo.
+- **HF Spaces dead end**: creating a Docker space returns 402 — "hosting Gradio and Docker Spaces on free cpu-basic requires a PRO subscription" (only Static Spaces are free now). Account: neerajj06. User's pasted token should be revoked.
+- Next deploy step: Render free tier via the button in README (https://render.com/deploy?repo=https://github.com/neerajtirumalasetty/agent-watson) — sign in with GitHub, paste GROQ_API_KEY in dashboard. No card needed.
+
 ## Version A boundaries respected
 No login/account access, no unlimited crawling (bounded: ≤10 sources, single fetch each), no multi-agent, no knowledge graph, citations explicitly flagged as not-guaranteeing-correctness in every report's limitations.
 

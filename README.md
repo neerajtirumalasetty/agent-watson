@@ -138,6 +138,8 @@ On any host: set `GROQ_API_KEY` (optional but recommended), run
 Note: reports live in a local SQLite file — on platforms with ephemeral disks
 (e.g. Render's free tier) saved reports reset on restart/redeploy. Attach a
 persistent volume or swap `storage.py` to Postgres for durable storage.
+The free tier also sleeps after ~15 min idle — the first request after a
+quiet period takes ~30-60s to wake the service.
 
 ## Design boundaries
 
