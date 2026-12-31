@@ -1,0 +1,1088 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Agent Watson — AI Research Agent</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --panel: #1a1d27;
+    --panel-2: #222633;
+    --border: #2e3345;
+    --text: #e6e8f0;
+    --muted: #9aa0b4;
+    --accent: #6c8cff;
+    --accent-2: #4f6fe0;
+    --green: #3ecf8e;
+    --red: #ff6b6b;
+    --amber: #ffb454;
+    --ink-red: #b3372a;
+    --paper: #fcf7e8;
+    --paper-2: #f4ecd4;
+    --paper-border: #d8c9a0;
+    --ink: #2c2a20;
+    --ink-soft: #5a4c2e;
+    --ink-faint: #7a6a45;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    display: flex;
+    flex-direction: column;
+    height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ---- app shell ---- */
+  header {
+    flex: 0 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  h1 { font-size: 18px; font-weight: 700; white-space: nowrap; }
+  h1 span { color: var(--accent); }
+  .tagline { font-size: 11px; color: var(--muted); white-space: nowrap; margin: 0 auto 0 4px; overflow: hidden; text-overflow: ellipsis; }
+  .head-right { display: flex; align-items: center; gap: 10px; }
+  .badge {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--border); color: var(--muted); background: var(--bg);
+    white-space: nowrap;
+  }
+  .badge.on { color: var(--green); border-color: var(--green); }
+  .tabs { display: flex; gap: 8px; flex: 0 0 auto; padding: 10px 20px 0; }
+  .tab {
+    padding: 7px 16px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel); color: var(--muted); cursor: pointer; font-size: 13px;
+  }
+  .tab.active { background: var(--accent-2); border-color: var(--accent-2); color: #fff; }
+  main { flex: 1; min-height: 0; padding: 14px 20px 20px; display: flex; }
+  .view { display: none; flex: 1; min-width: 0; min-height: 0; }
+  .view.active { display: block; overflow-y: auto; }
+  #view-research.active {
+    display: grid;
+    grid-template-columns: 340px minmax(0, 1fr);
+    gap: 16px;
+    overflow: hidden;
+  }
+  .side { overflow-y: auto; }
+  .side textarea { min-height: 90px; }
+  .maincol { overflow-y: auto; min-width: 0; padding-right: 6px; }
+  .panel { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; }
+  input[type="text"], input[type="number"], textarea {
+    width: 100%; padding: 9px 12px; border-radius: 8px; border: 1px solid var(--border);
+    background: var(--panel-2); color: var(--text); font-size: 14px; margin-bottom: 14px;
+    font-family: inherit;
+  }
+  input:focus, textarea:focus { outline: none; border-color: var(--accent); }
+  button.primary {
+    background: var(--accent-2); color: #fff; border: none; padding: 10px 22px;
+    border-radius: 8px; font-size: 14px; cursor: pointer;
+  }
+  button.primary:hover { background: var(--accent); }
+  button.primary:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.linkish {
+    background: none; border: 1px solid var(--border); color: var(--accent);
+    padding: 6px 14px; border-radius: 8px; font-size: 13px; cursor: pointer;
+  }
+  .row { display: flex; gap: 12px; align-items: flex-end; }
+  .row > div { flex: 1; }
+  .row .fixed { flex: 0 0 120px; }
+  .result { margin-top: 0; }
+
+  /* ---- cards & report grid (both themes) ---- */
+  .card {
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 16px; margin-bottom: 12px;
+  }
+  .cf-report {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+    gap: 14px;
+    align-items: start;
+  }
+  .cf-report > .card, .cf-report > .cf-folder-wrap, .cf-report > .export-bar { margin-bottom: 0; }
+  .cf-report > .cf-wide { grid-column: 1 / -1; }
+  .card h3 { font-size: 15px; margin-bottom: 6px; }
+  .card h4 {
+    font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em;
+    margin: 0 0 10px;
+    display: flex; align-items: baseline; gap: 8px; justify-content: space-between; flex-wrap: wrap;
+  }
+  .card .meta { font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .card p { font-size: 14px; line-height: 1.55; }
+  .cf-sub {
+    font-size: 11px; color: var(--muted); text-transform: none; letter-spacing: 0;
+    font-style: italic; font-weight: 400; white-space: nowrap;
+  }
+  .tag {
+    display: inline-block; font-size: 11px; padding: 2px 8px; border-radius: 999px;
+    margin-right: 6px; border: 1px solid var(--border); color: var(--muted);
+  }
+  .tag.llm { color: var(--green); border-color: var(--green); }
+  .tag.fallback, .tag.llm-partial { color: var(--amber); border-color: var(--amber); }
+  .tag.ddg { color: var(--accent); border-color: var(--accent); }
+  .tag.wiki { color: var(--green); border-color: var(--green); }
+  .tag.direct { color: var(--green); border-color: var(--green); }
+  .tag.interpretation, .tag.extractive { color: var(--amber); border-color: var(--amber); }
+  .claim { font-size: 14px; line-height: 1.55; margin-bottom: 6px; }
+  .cite-row { margin-top: 8px; }
+  .cite-btn {
+    background: var(--panel); border: 1px solid var(--accent); color: var(--accent);
+    font-size: 11px; padding: 2px 8px; border-radius: 999px; cursor: pointer; margin: 0 6px 6px 0;
+  }
+  .cite-btn:hover { background: var(--accent-2); color: #fff; }
+  .passage {
+    display: none; margin: 4px 0 8px; padding: 10px 12px; border-left: 3px solid var(--border);
+    background: rgba(108, 140, 255, 0.06); color: var(--muted); font-size: 13px;
+    line-height: 1.5; font-style: italic; border-radius: 0 6px 6px 0;
+  }
+  .passage.open { display: block; }
+  .passage a { display: block; margin-top: 6px; font-style: normal; }
+  ul.list { margin: 0 0 0 18px; }
+  ul.list li { font-size: 14px; line-height: 1.6; margin-bottom: 4px; }
+  .error { color: var(--red); font-size: 14px; margin-top: 12px; }
+  .status { color: var(--muted); font-size: 14px; margin-top: 12px; }
+  .session-row { cursor: pointer; }
+  .session-row:hover { border-color: var(--accent); }
+  a { color: var(--accent); text-decoration: none; word-break: break-all; }
+  a:hover { text-decoration: underline; }
+  table.sources { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.sources th, table.sources td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.sources th { color: var(--muted); font-weight: 600; }
+  .export-bar { display: flex; gap: 10px; margin-top: 16px; flex-wrap: wrap; }
+  #reports-result { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; align-items: start; margin-top: 16px; }
+  #reports-result > .rep-open { grid-column: 1 / -1; display: block; }
+  #s-result { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; align-items: start; margin-top: 16px; }
+  #s-result > .status, #s-result > .error { grid-column: 1 / -1; }
+
+  /* ---- research theater ---- */
+  .theater { margin-bottom: 18px; }
+  .th-row {
+    display: flex; gap: 10px; align-items: baseline;
+    padding: 8px 12px; margin-bottom: 6px; border-radius: 8px;
+    background: var(--panel-2); border: 1px solid var(--border);
+    border-left: 3px solid var(--accent-2);
+    font-size: 13px; line-height: 1.5;
+    animation: th-in 0.35s ease both;
+  }
+  .th-row.ok { border-left-color: var(--green); }
+  .th-row.warn { border-left-color: var(--amber); }
+  .th-row.bad { border-left-color: var(--red); }
+  .th-icon { flex: 0 0 auto; }
+  .th-text { flex: 1; min-width: 0; }
+  .th-text .dim { color: var(--muted); }
+  .th-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .th-chip {
+    font-size: 12px; padding: 3px 10px; border-radius: 999px;
+    border: 1px solid var(--accent); color: var(--accent); background: rgba(108, 140, 255, 0.08);
+    animation: th-pop 0.3s ease both;
+  }
+  .th-chip.green { border-color: var(--green); color: var(--green); background: rgba(62, 207, 142, 0.08); }
+  .th-chip .score { opacity: 0.7; font-size: 11px; }
+  .th-rejects { margin-top: 8px; max-height: 150px; overflow: auto; }
+  .th-reject { font-size: 12px; color: var(--muted); text-decoration: line-through; padding: 2px 0; opacity: 0.85; }
+  .th-reject .reason { text-decoration: none; color: var(--red); opacity: 0.9; font-size: 11px; }
+  .th-cursor {
+    display: inline-block; width: 8px; height: 14px; background: var(--accent);
+    animation: th-blink 1s steps(1) infinite; vertical-align: middle; margin-left: 4px;
+  }
+  @keyframes th-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes th-pop { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: none; } }
+  @keyframes th-blink { 50% { opacity: 0; } }
+
+  /* ---- VS card ---- */
+  .vs-grid { display: grid; grid-template-columns: 1fr 56px 1fr; gap: 10px; align-items: stretch; }
+  .vs-side { background: var(--panel); border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+  .vs-side.win { border-color: var(--green); box-shadow: 0 0 18px rgba(62, 207, 142, 0.12); }
+  .vs-name { font-size: 17px; font-weight: 700; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .vs-tagline { font-size: 12px; color: var(--muted); margin: 2px 0 10px; }
+  .vs-mid {
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 20px; color: var(--accent); text-shadow: 0 0 14px rgba(108, 140, 255, 0.5);
+  }
+  .stat-row { margin-bottom: 9px; }
+  .stat-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 3px; }
+  .stat-head .lbl { color: var(--muted); }
+  .stat-head .val { font-weight: 600; text-align: right; }
+  .stat-track { height: 7px; border-radius: 999px; background: var(--panel-2); overflow: hidden; }
+  .stat-fill {
+    height: 100%; width: 0; border-radius: 999px;
+    background: linear-gradient(90deg, var(--accent-2), var(--accent));
+    transition: width 0.9s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .stat-row.edge .stat-fill { background: linear-gradient(90deg, #2fae76, var(--green)); box-shadow: 0 0 8px rgba(62, 207, 142, 0.5); }
+  .stat-row.edge .stat-head .val::after { content: " ⚡"; }
+  .vs-summary { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin-top: 10px; }
+  .vs-verdict {
+    margin-top: 12px; padding: 12px 14px; border-radius: 10px;
+    background: linear-gradient(90deg, rgba(62, 207, 142, 0.10), rgba(108, 140, 255, 0.10));
+    border: 1px solid var(--border);
+  }
+  .vs-verdict .v-line { font-size: 14px; font-weight: 700; }
+  .vs-verdict .v-why { font-size: 13px; color: var(--muted); margin-top: 4px; line-height: 1.5; }
+  .vs-evidence { margin-top: 10px; }
+  .vs-evidence summary { cursor: pointer; font-size: 12.5px; color: var(--accent); }
+  .vs-ev-item {
+    margin-top: 8px; padding: 8px 10px; border-left: 3px solid var(--border);
+    background: rgba(108, 140, 255, 0.05); font-size: 12.5px; color: var(--muted);
+    font-style: italic; border-radius: 0 6px 6px 0;
+  }
+  .vs-ev-item .src { font-style: normal; margin-top: 4px; font-size: 11.5px; }
+  .vs-ev-item .src .v-ok { color: var(--green); }
+  .vs-ev-item .src .v-no { color: var(--amber); }
+
+  /* ---- evidence board (threads) ---- */
+  .cf-board {
+    position: relative;
+    display: grid; grid-template-columns: 1fr 1fr; gap: 10px 110px;
+    padding: 8px 2px; min-height: 120px;
+  }
+  .cf-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  svg.cf-threads {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    pointer-events: none; z-index: 3; overflow: visible;
+  }
+  svg.cf-threads path {
+    fill: none; stroke: #c0392b; stroke-width: 2; opacity: 0.7;
+    filter: drop-shadow(1px 2px 1px rgba(0, 0, 0, 0.35));
+  }
+  svg.cf-threads circle.tpin { fill: #d63c2a; stroke: rgba(0, 0, 0, 0.45); stroke-width: 1; }
+  .cf-node {
+    position: relative; z-index: 2; cursor: pointer;
+    background: var(--panel); border: 1px solid var(--border);
+    padding: 7px 10px 7px 26px; font-size: 12px; line-height: 1.45;
+    border-radius: 6px; box-shadow: 1px 2px 5px rgba(0, 0, 0, 0.3);
+    word-break: break-word;
+  }
+  .cf-node:hover { border-color: var(--accent); }
+  .cf-node::before {
+    content: ""; position: absolute; left: 8px; top: 50%; margin-top: -5px;
+    width: 10px; height: 10px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff9a8a, #d63c2a 60%, #8e2318);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+  }
+  .cf-node.source-node::before {
+    background: radial-gradient(circle at 35% 30%, #8ab8ff, #2a6db3 60%, #1b4a80);
+  }
+  .cf-node .nid { font-weight: 700; color: var(--accent); letter-spacing: 0.5px; }
+  .cf-node.source-node .nid { color: var(--green); }
+  .cf-node .ntext { color: var(--muted); }
+
+  /* ---- highlighter marks ---- */
+  mark.cf-hl {
+    background: linear-gradient(100deg,
+      rgba(255, 224, 80, 0) 0.5%, rgba(255, 219, 60, 0.85) 3%,
+      rgba(255, 208, 40, 0.6) 96%, rgba(255, 224, 80, 0) 99%);
+    color: #221e12; padding: 1px 2px; border-radius: 3px;
+    -webkit-box-decoration-break: clone; box-decoration-break: clone;
+  }
+  mark.cf-kw {
+    background: none; color: inherit; padding: 0 2px;
+    border: 1.5px solid rgba(255, 107, 107, 0.65);
+    border-radius: 45% 55% 48% 52% / 55% 45% 55% 45%;
+  }
+
+  /* ================= DETECTIVE CASE-FILE THEME ================= */
+  .casefile {
+    background:
+      repeating-linear-gradient(0deg, transparent 0 26px, rgba(140, 110, 55, 0.05) 26px 27px),
+      radial-gradient(1200px 400px at 15% 0%, rgba(255, 250, 230, 0.5), transparent 60%),
+      linear-gradient(160deg, #efe4c6, #e7d9b4 55%, #dfcfa4);
+    border: 1px solid #c4b183;
+    border-radius: 6px;
+    padding: 20px 18px 26px;
+    box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5), inset 0 0 80px rgba(150, 120, 60, 0.10);
+    color: var(--ink);
+    font-family: "Courier New", Courier, monospace;
+  }
+  .casefile button { font-family: inherit; }
+  .casefile .card {
+    background: linear-gradient(172deg, var(--paper), var(--paper-2));
+    border: 1px solid var(--paper-border);
+    border-radius: 3px;
+    color: var(--ink);
+    box-shadow: 2px 3px 12px rgba(70, 52, 20, 0.22);
+    position: relative;
+  }
+  .casefile.cf-report > .card:nth-child(3n+1) { transform: rotate(-0.3deg); }
+  .casefile.cf-report > .card:nth-child(3n+2) { transform: rotate(0.25deg); }
+  .casefile .card h3, .casefile .card h4 { color: #3a3325; }
+  .casefile .card h4 {
+    border-bottom: 2px solid rgba(122, 106, 69, 0.3);
+    padding-bottom: 5px; letter-spacing: 1.5px;
+  }
+  .casefile .cf-sub { color: #8a7a55; }
+  .casefile .card p, .casefile ul.list li, .casefile .claim,
+  .casefile td, .casefile .vs-summary, .casefile .vs-ev-item { color: var(--ink); }
+  .casefile .meta, .casefile .status { color: var(--ink-faint); }
+  .casefile .error { color: var(--ink-red); }
+  .casefile a { color: #8e5a2a; text-decoration: underline; }
+  .casefile table.sources th, .casefile table.sources td { border-bottom: 1px dashed #c9b98e; color: var(--ink); }
+  .casefile table.sources th { color: var(--ink-faint); }
+  .casefile .tag { background: #efe5c8; border-color: #b3a071; color: var(--ink-soft); }
+  .casefile .tag.llm, .casefile .tag.direct { color: #1e7a45; border-color: #1e7a45; }
+  .casefile .tag.fallback, .casefile .tag.llm-partial,
+  .casefile .tag.interpretation, .casefile .tag.extractive { color: #9a6b1e; border-color: #9a6b1e; }
+  .casefile .cite-btn {
+    background: #f6eed6; border: 1.5px solid var(--ink-red); color: var(--ink-red);
+    font-family: "Courier New", Courier, monospace; font-weight: 700;
+  }
+  .casefile .cite-btn:hover { background: var(--ink-red); color: #f6eed6; }
+  .casefile .passage {
+    background: #fffdf2; border: 1px solid var(--paper-border); border-left: 4px solid var(--ink-red);
+    color: #4a4433; font-family: "Courier New", Courier, monospace; font-size: 12.5px;
+    box-shadow: 1px 2px 6px rgba(70, 52, 20, 0.18);
+  }
+  .casefile .passage::before {
+    content: "EXCERPT — "; font-weight: 700; color: var(--ink-red); letter-spacing: 1px;
+  }
+  .casefile .linkish {
+    background: #f6eed6; border: 1.5px solid var(--ink-red); color: var(--ink-red);
+    font-family: "Courier New", Courier, monospace; font-weight: 700; letter-spacing: 1px;
+  }
+  .casefile mark.cf-kw { border-color: rgba(179, 55, 42, 0.75); }
+
+  .casefile .cf-pin::before {
+    content: ""; position: absolute; top: -8px; left: 26px;
+    width: 16px; height: 16px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff9a8a, #d63c2a 55%, #8e2318);
+    box-shadow: 0 3px 6px rgba(0, 0, 0, 0.4), inset 0 -2px 3px rgba(0, 0, 0, 0.35);
+    z-index: 5;
+  }
+  .casefile .cf-pin.blue::before { background: radial-gradient(circle at 35% 30%, #8ab8ff, #2a6db3 55%, #1b4a80); }
+  .casefile .cf-pin.green::before { background: radial-gradient(circle at 35% 30%, #8aff9a, #2a9e4a 55%, #186630); }
+  .casefile .cf-pin.amber::before { background: radial-gradient(circle at 35% 30%, #ffd98a, #d69a2a 55%, #8e6418); }
+
+  .casefile .cf-tape::after {
+    content: ""; position: absolute; top: -10px; right: 22px;
+    width: 84px; height: 24px; transform: rotate(2.5deg);
+    background: rgba(250, 246, 228, 0.5);
+    border-left: 1px solid rgba(160, 140, 90, 0.25);
+    border-right: 1px solid rgba(160, 140, 90, 0.25);
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12);
+    z-index: 4;
+  }
+
+  .casefile .cf-stamps { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 12px; }
+  .casefile .cf-stamp {
+    display: inline-block; font-family: "Courier New", Courier, monospace; font-weight: 700;
+    font-size: 12px; letter-spacing: 2px; text-transform: uppercase;
+    color: var(--ink-red); border: 3px double var(--ink-red); border-radius: 4px;
+    padding: 3px 9px; transform: rotate(-6deg); opacity: 0.85;
+    mix-blend-mode: multiply; white-space: nowrap;
+  }
+  .casefile .cf-stamp.blue { color: #2a4db3; border-color: #2a4db3; transform: rotate(4deg); }
+  .casefile .cf-stamp.green { color: #1e7a45; border-color: #1e7a45; transform: rotate(-3deg); }
+  .casefile .cf-stamp.sm { font-size: 10px; letter-spacing: 1px; padding: 2px 6px; border-width: 2px; transform: rotate(-4deg); }
+
+  .cf-folder-wrap { position: relative; }
+  .casefile .cf-tab {
+    display: inline-block; background: #ddcda2; border: 1px solid #c4b183; border-bottom: none;
+    border-radius: 8px 8px 0 0; padding: 5px 16px;
+    font-family: "Courier New", Courier, monospace; font-weight: 700;
+    letter-spacing: 2px; font-size: 12px; color: var(--ink-soft);
+  }
+  .casefile .cf-folder-card { border-top-left-radius: 0; }
+  .casefile .cf-question { font-size: 16px; font-weight: 700; line-height: 1.5; }
+
+  .casefile .cf-node {
+    background: #fbf6e7; border: 1px solid var(--paper-border); color: var(--ink);
+    font-family: "Courier New", Courier, monospace; border-radius: 2px;
+    box-shadow: 1px 2px 6px rgba(70, 52, 20, 0.2);
+  }
+  .casefile .cf-node:hover { border-color: var(--ink-red); }
+  .casefile .cf-node .nid { color: var(--ink-red); }
+  .casefile .cf-node.source-node .nid { color: #1e7a45; }
+  .casefile .cf-node .ntext { color: #6a5c3e; }
+  .casefile svg.cf-threads path { stroke: var(--ink-red); opacity: 0.8; }
+  .casefile svg.cf-threads circle.tpin { fill: #d63c2a; stroke: #7c251b; }
+
+  .casefile .vs-side { background: #fbf6e7; border: 1px solid var(--paper-border); border-radius: 4px; }
+  .casefile .vs-side.win {
+    border-color: #1e7a45;
+    box-shadow: 0 0 0 2px rgba(30, 122, 69, 0.2), 2px 3px 10px rgba(70, 52, 20, 0.2);
+  }
+  .casefile .vs-name { color: var(--ink); }
+  .casefile .vs-tagline, .casefile .stat-head .lbl { color: #6a5c3e; }
+  .casefile .stat-head .val { color: var(--ink); }
+  .casefile .stat-track { background: #e7dcbd; }
+  .casefile .vs-mid { color: var(--ink-red); text-shadow: none; }
+  .casefile .vs-verdict { background: #f8f1da; border: 2px dashed var(--ink-red); border-radius: 4px; }
+  .casefile .vs-verdict .v-why { color: var(--ink-soft); }
+  .casefile .vs-evidence summary { color: var(--ink-red); }
+  .casefile .vs-ev-item {
+    background: #fffdf2; border-left: 3px solid var(--ink-red);
+    color: #4a4433; border-radius: 0 3px 3px 0;
+  }
+  .casefile .vs-ev-item .src { color: var(--ink-faint); }
+  .casefile .vs-ev-item .src .v-ok { color: #1e7a45; }
+  .casefile .vs-ev-item .src .v-no { color: #9a6b1e; }
+
+  .casefile .dos-title { font-size: 13.5px; font-weight: 700; margin-bottom: 6px; line-height: 1.45; }
+
+  @keyframes cfFlash {
+    0% { box-shadow: 0 0 0 0 rgba(214, 60, 42, 0.7); }
+    100% { box-shadow: 0 0 0 16px rgba(214, 60, 42, 0); }
+  }
+  .cf-flash { animation: cfFlash 1.1s ease 2; }
+
+  @media (max-width: 900px) {
+    #view-research.active { grid-template-columns: 1fr; overflow-y: auto; }
+    .side, .maincol { overflow: visible; }
+    .cf-board { grid-template-columns: 1fr; gap: 10px 40px; }
+    .vs-grid { grid-template-columns: 1fr; }
+    .vs-mid { padding: 4px 0; }
+    .tagline { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Agent <span>Watson</span></h1>
+  <span class="tagline">AI research agent — it follows the evidence</span>
+  <div class="head-right">
+    <button class="tab" id="cf-toggle" title="Toggle the detective case-file theme">Case file: ON</button>
+    <span class="badge" id="llm-badge">checking…</span>
+  </div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-view="research">New research</button>
+  <button class="tab" data-view="reports">Reports</button>
+  <button class="tab" data-view="search">Search</button>
+</div>
+
+<main>
+  <div class="view active" id="view-research">
+    <aside class="side panel">
+      <label for="r-question">Research question</label>
+      <textarea id="r-question" placeholder="e.g. What are the reported health effects of intermittent fasting?"></textarea>
+      <label for="r-scope">Scope (optional: time window, domains, source types)</label>
+      <input type="text" id="r-scope" placeholder="e.g. peer-reviewed studies from the last 5 years">
+      <div class="row">
+        <div class="fixed">
+          <label for="r-max">Max sources</label>
+          <input type="number" id="r-max" value="6" min="3" max="10">
+        </div>
+        <div>
+          <button class="primary" id="r-btn" style="width:100%">Run research</button>
+        </div>
+      </div>
+      <div class="status" style="font-size:12px">Pipeline: plan → search → extract → synthesize → validate.</div>
+    </aside>
+    <section class="maincol">
+      <div class="result" id="r-result">
+        <div class="status">Awaiting assignment — enter a research question on the left and run the investigation.</div>
+      </div>
+    </section>
+  </div>
+
+  <div class="view" id="view-reports">
+    <div class="panel">
+      <button class="primary" id="reports-btn">Refresh reports</button>
+      <div id="reports-result"></div>
+    </div>
+  </div>
+
+  <div class="view" id="view-search">
+    <div class="panel">
+      <div class="row">
+        <div>
+          <label for="s-query">Search query</label>
+          <input type="text" id="s-query" placeholder="quantum computing" style="margin-bottom:0">
+        </div>
+        <div class="fixed">
+          <label for="s-limit">Per source</label>
+          <input type="number" id="s-limit" value="5" min="1" max="20" style="margin-bottom:0">
+        </div>
+        <div style="flex:0 0 auto">
+          <button class="primary" id="s-btn">Search</button>
+        </div>
+      </div>
+      <div id="s-result"></div>
+    </div>
+  </div>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+
+document.querySelectorAll(".tab").forEach((tab) => {
+  tab.addEventListener("click", () => {
+    document.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+    document.querySelectorAll(".view").forEach((v) => v.classList.remove("active"));
+    tab.classList.add("active");
+    $("view-" + tab.dataset.view).classList.add("active");
+    if (tab.dataset.view === "reports") loadReports();
+  });
+});
+
+function esc(s) {
+  const div = document.createElement("div");
+  div.textContent = s ?? "";
+  return div.innerHTML;
+}
+
+function escRe(s) { return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); }
+
+function listHtml(items, emptyText) {
+  if (!items || !items.length) return `<p class="status">${esc(emptyText)}</p>`;
+  return `<ul class="list">${items.map((i) => `<li>${esc(typeof i === "string" ? i : JSON.stringify(i))}</li>`).join("")}</ul>`;
+}
+
+async function fetchHealth() {
+  try {
+    const res = await fetch("/health");
+    const data = await res.json();
+    const badge = $("llm-badge");
+    if (data.llm === "configured") {
+      badge.textContent = "LLM connected";
+      badge.classList.add("on");
+    } else {
+      badge.textContent = "Offline fallback mode";
+    }
+  } catch {
+    $("llm-badge").textContent = "API unreachable";
+  }
+}
+
+function thRow(icon, textHtml, cls) {
+  const row = document.createElement("div");
+  row.className = "th-row" + (cls ? " " + cls : "");
+  row.innerHTML = `<span class="th-icon">${icon}</span><span class="th-text">${textHtml}</span>`;
+  return row;
+}
+
+function fmtChars(n) { return n >= 1000 ? (n / 1000).toFixed(1) + "k" : String(n); }
+
+/* ---- case-file theme toggle ---- */
+const CF_KEY = "ra_casefile";
+function cfEnabled() {
+  try { return localStorage.getItem(CF_KEY) !== "0"; } catch { return true; }
+}
+function updateCfToggle() {
+  const b = $("cf-toggle");
+  if (b) b.textContent = "Case file: " + (cfEnabled() ? "ON" : "OFF");
+}
+let lastRender = null;
+function rerenderLast() {
+  if (lastRender && document.contains(lastRender.mount)) {
+    renderReport(lastRender.report, lastRender.mount);
+  }
+}
+
+/* ---- detective highlighting ---- */
+const CF_STOP = new Set(("the a an and or but if then else when while for nor of at by from to in into on off over under again further once here there all any both each few more most other some such no not only own same so too very can will just should now also may might must shall would could do does did doing have has had having be been being am is are was were what which who whom why how that this these those them they their he she his her him us our you your i me my mine as it its about up down out between during without within along across beyond among around isnt arent wasnt wont dont doesnt didnt cant couldnt shouldnt wouldnt mightnt mustnt whats whens wheres whos hows whys really actually basically simply please tell explain show give want need know think believe describe mean list name make made take going gets gone came went come").split(/\s+/));
+
+function cfTerms(q) {
+  const m = (q || "").toLowerCase().match(/[a-z0-9']+/g) || [];
+  return [...new Set(m.filter((w) => w.length >= 4 && !CF_STOP.has(w)))];
+}
+
+function cfMark(text, terms) {
+  const s = String(text ?? "");
+  const numRe = String.raw`\b(?:19|20)\d{2}\b|(?:₹|\$|€|£)\s?\d[\d,.]*(?:\s?(?:crore|crores|million|billion|lakh|lakhs|thousand))?|\b\d[\d,.]*\s?(?:%|percent\b)|\b\d[\d,.]{3,}\b`;
+  const kw = (terms || []).filter((t) => t.length >= 4).sort((a, b) => b.length - a.length);
+  const re = kw.length
+    ? new RegExp(String.raw`\b(${kw.map(escRe).join("|")})\b|` + numRe, "gi")
+    : new RegExp(numRe, "gi");
+  const counts = {};
+  let out = "", last = 0;
+  for (const m of s.matchAll(re)) {
+    out += esc(s.slice(last, m.index));
+    let cls = "cf-hl";
+    if (m[1]) {
+      const k = m[1].toLowerCase();
+      counts[k] = (counts[k] || 0) + 1;
+      cls = counts[k] <= 2 ? "cf-kw" : "";
+    }
+    out += cls ? `<mark class="${cls}">${esc(m[0])}</mark>` : esc(m[0]);
+    last = m.index + m[0].length;
+  }
+  out += esc(s.slice(last));
+  return out;
+}
+
+function cfList(items, emptyText, terms) {
+  if (!items || !items.length) return `<p class="status">${esc(emptyText)}</p>`;
+  return `<ul class="list">${items.map((i) => `<li>${cfMark(typeof i === "string" ? i : JSON.stringify(i), terms)}</li>`).join("")}</ul>`;
+}
+
+/* ---- evidence board (red threads) ---- */
+function drawBoard(board) {
+  const svg = board.querySelector("svg.cf-threads");
+  if (!svg) return;
+  const W = board.clientWidth, H = board.clientHeight;
+  if (!W || !H) return;
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("width", W);
+  svg.setAttribute("height", H);
+  const base = board.getBoundingClientRect();
+  let out = "";
+  board.querySelectorAll(".finding-node").forEach((fn) => {
+    const srcs = (fn.dataset.srcs || "").split(",").filter(Boolean);
+    const a = fn.getBoundingClientRect();
+    const x1 = a.right - base.left, y1 = a.top + a.height / 2 - base.top;
+    srcs.forEach((sid, k) => {
+      const sn = board.querySelector(`.source-node[data-sid="${sid}"]`);
+      if (!sn) return;
+      const b = sn.getBoundingClientRect();
+      const x2 = b.left - base.left, y2 = b.top + b.height / 2 - base.top;
+      const oy = (k - (srcs.length - 1) / 2) * 6;
+      const sag = 18 + (((sid.charCodeAt(0) || 0) * 37 + k * 61) % 46);
+      const dx = x2 - x1;
+      out += `<path d="M ${x1} ${y1 + oy} C ${x1 + dx * 0.42} ${y1 + oy + sag}, ${x2 - dx * 0.42} ${y2 + sag}, ${x2} ${y2}"></path>`;
+      out += `<circle class="tpin" cx="${x1}" cy="${y1 + oy}" r="3.4"></circle>`;
+      out += `<circle class="tpin" cx="${x2}" cy="${y2}" r="3.4"></circle>`;
+    });
+  });
+  svg.innerHTML = out;
+}
+
+function redrawThreads() {
+  document.querySelectorAll(".cf-board").forEach(drawBoard);
+}
+
+let resizePending = false;
+window.addEventListener("resize", () => {
+  if (resizePending) return;
+  resizePending = true;
+  requestAnimationFrame(() => { resizePending = false; redrawThreads(); });
+});
+
+function boardHtml(report, cf) {
+  const findings = report.findings || [];
+  const sources = report.sources || [];
+  if (!findings.length || !sources.length) return "";
+  const L = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const fNodes = findings.map((f, i) => {
+    const srcs = [...new Set((f.citations || []).map((c) => c.source_id))].join(",");
+    const label = f.claim.length > 72 ? f.claim.slice(0, 72) + "…" : f.claim;
+    return `<div class="cf-node finding-node" data-srcs="${srcs}" data-target="ex-${i}" title="Jump to this exhibit">
+      <span class="nid">EXHIBIT ${L[i] || i + 1}</span><br><span class="ntext">${esc(label)}</span>
+    </div>`;
+  }).join("");
+  const sNodes = sources.map((s) => `
+    <div class="cf-node source-node" data-sid="${s.id}" title="${esc(s.url)}">
+      <span class="nid">S${s.id}</span> · <span class="ntext">${esc(s.domain || s.publisher || "")}</span><br>
+      <span class="ntext">${esc((s.title || "").slice(0, 64))}</span>
+    </div>`).join("");
+  return `
+    <div class="card cf-wide${cf ? " cf-pin amber" : ""}">
+      <h4>Evidence board
+        <span class="cf-sub">(follow the threads — click a node to jump to its exhibit)</span></h4>
+      <div class="cf-board">
+        <svg class="cf-threads"></svg>
+        <div class="cf-col">${fNodes}</div>
+        <div class="cf-col">${sNodes}</div>
+      </div>
+    </div>`;
+}
+
+/* ---- matchup ---- */
+function renderMatchup(m, cf) {
+  const side = (s, isWinner) => {
+    const stats = (s.stats || []).map((st) => `
+      <div class="stat-row${st.edge ? " edge" : ""}">
+        <div class="stat-head"><span class="lbl">${esc(st.label)}</span><span class="val">${esc(st.value)}</span></div>
+        <div class="stat-track"><div class="stat-fill" data-w="${st.bar}"></div></div>
+      </div>`).join("");
+    return `
+      <div class="vs-side${isWinner ? " win" : ""}">
+        <div class="vs-name">${esc(s.name)}${cf && isWinner ? '<span class="cf-stamp green sm">Winner</span>' : ""}</div>
+        <div class="vs-tagline">${esc(s.tagline || "")}</div>
+        ${stats}
+        <div class="vs-summary">${esc(s.summary || "")}</div>
+      </div>`;
+  };
+  const evidence = (m.evidence || []).map((ev) => `
+    <div class="vs-ev-item">"${esc(ev.passage)}"
+      <div class="src">S${ev.source_id} · ${ev.verified
+        ? '<span class="v-ok">✓ passage verified in source text</span>'
+        : '<span class="v-no">⚠ not found verbatim — treat as paraphrase</span>'}</div>
+    </div>`).join("");
+  return `
+    <div class="card cf-wide${cf ? " cf-pin green" : ""}">
+      <h4>${cf ? "Final showdown" : "⚔️ Head-to-head"}${cf ? '<span class="cf-sub">(head-to-head comparison)</span>' : ""}</h4>
+      <div class="vs-grid">
+        ${side(m.subject_a, m.winner === "a")}
+        <div class="vs-mid">VS</div>
+        ${side(m.subject_b, m.winner === "b")}
+      </div>
+      <div class="vs-verdict">
+        <div class="v-line">🏆 ${esc(m.verdict || "")}</div>
+        <div class="v-why">${esc(m.reasoning || "")}</div>
+      </div>
+      ${evidence ? `<details class="vs-evidence"><summary>Evidence (${m.evidence.length} passages)</summary>${evidence}</details>` : ""}
+    </div>`;
+}
+
+/* ---- report renderer ---- */
+function renderReport(report, mount) {
+  lastRender = { report, mount };
+  const cf = cfEnabled();
+  mount.classList.add("cf-report");
+  mount.classList.toggle("casefile", cf);
+  const terms = cfTerms(report.question);
+  const M = (t) => cfMark(t, terms);
+  const L = (items, empty) => (cf ? cfList(items, empty, terms) : listHtml(items, empty));
+  const lbl = (t, c, sub) => (cf ? `${t}${sub ? ` <span class="cf-sub">(${sub})</span>` : ""}` : c);
+  const findings = report.findings || [];
+  const sources = report.sources || [];
+  const validation = report.validation || {};
+  const failed = report.failed_sources || [];
+  const llmErrors = report.llm_errors || [];
+  const L2 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const pins = ["", "blue", "green", "amber"];
+
+  const modeStamp = report.synthesis_source === "llm" ? "AI-analyzed"
+    : report.synthesis_source === "llm-partial" ? "Partial AI" : "Field notes";
+  const statusStamp = report.matchup ? "Verdict reached" : "Investigation open";
+
+  const headerSheet = `
+    <div class="cf-wide cf-folder-wrap">
+      ${cf ? `<div class="cf-tab">CASE FILE #${report.id}</div>` : ""}
+      <div class="card ${cf ? "cf-folder-card cf-tape" : ""}">
+        ${cf ? `<div class="cf-stamps">
+          <span class="cf-stamp">Confidential</span>
+          <span class="cf-stamp blue">${esc(modeStamp)}</span>
+          <span class="cf-stamp green">${esc(statusStamp)}</span>
+        </div>` : ""}
+        <h3>${cf ? "Case:" : "Research question"}</h3>
+        <p class="${cf ? "cf-question" : ""}">${esc(report.question)}</p>
+        <div class="meta" style="margin-top:6px">
+          <span class="tag ${esc(report.synthesis_source)}">${esc(report.synthesis_source)}</span>
+          ${report.matchup ? '<span class="tag">⚔️ comparison</span>' : ""}
+          Scope: ${esc(report.scope || "unbounded")} ·
+          Sources: ${sources.length} ·
+          Queries: ${(report.queries || []).length} ·
+          ${cf ? "Filed" : "Created"}: ${esc(report.created_at || "")}
+        </div>
+      </div>
+    </div>`;
+
+  const overviewSheet = `
+    <div class="card cf-wide${cf ? " cf-pin" : ""}">
+      <h4>${lbl("Preliminary assessment", "Executive overview", "executive overview")}</h4>
+      <p>${M(report.overview || "n/a")}</p>
+    </div>`;
+
+  const exhibitSheets = findings.map((f, i) => {
+    const cites = (f.citations || []).map((c, j) => `
+      <button class="cite-btn" data-finding="${i}" data-cite="${j}">S${c.source_id}</button>
+      <div class="passage" id="passage-${i}-${j}">
+        "${esc(c.passage)}"
+        ${c.repaired ? '<span class="tag">aligned to source text</span>' : ""}
+        <a href="${esc(c.url)}" target="_blank" rel="noopener">${esc(c.url)}</a>
+      </div>`).join("");
+    return `
+      <div class="card${cf ? " cf-pin " + pins[i % 4] : ""}" id="ex-${i}">
+        <h4>${cf ? `Exhibit ${L2[i] || i + 1}` : `Key finding ${i + 1}`}
+          <span class="cf-sub">(${cf ? "click S# for the cited passage" : "click S# to inspect the exact cited passage"})</span></h4>
+        <div class="claim">${M(f.claim)} <span class="tag ${esc(f.support)}">${esc(f.support)}</span></div>
+        <div class="cite-row">${cites}</div>
+      </div>`;
+  }).join("") || `<div class="card cf-wide"><p class="status">No findings.</p></div>`;
+
+  const testimonySheets = `
+    <div class="card${cf ? " cf-pin green" : ""}">
+      <h4>${lbl("Consistent testimony", "Agreements", "agreements")}</h4>
+      ${L(report.agreements, "None identified.")}
+    </div>
+    <div class="card${cf ? " cf-pin" : ""}">
+      <h4>${lbl("Conflicting testimony", "Disagreements", "disagreements")}</h4>
+      ${L(report.disagreements, "None identified (or conflict detection unavailable in fallback mode).")}
+    </div>`;
+
+  const contextSheets = `
+    <div class="card">
+      <h4>${lbl("Timeline & context", "Dates, definitions and context", "dates · definitions · context")}</h4>
+      ${L(report.dates_and_context, "None extracted.")}
+    </div>
+    <div class="card${cf ? " cf-pin amber" : ""}">
+      <h4>${lbl("Open leads", "Evidence gaps and open questions", "evidence gaps")}</h4>
+      ${L(report.gaps, "None identified.")}
+    </div>`;
+
+  let sourcesSheet;
+  if (cf) {
+    sourcesSheet = sources.map((s) => `
+      <div class="card cf-pin blue">
+        <h4>Dossier S${s.id} <span class="cf-sub">(source)</span></h4>
+        <div class="dos-title"><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></div>
+        <div class="meta">${esc(s.publisher || "unknown publisher")}</div>
+        <div class="meta">published: ${esc(s.published || "n/a")} · retrieved: ${esc(s.retrieved_at || "n/a")}</div>
+      </div>`).join("");
+  } else {
+    const sourcesRows = sources.map((s) => `
+      <tr>
+        <td>S${s.id}</td>
+        <td><a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.title)}</a></td>
+        <td>${esc(s.publisher)}</td>
+        <td>${esc(s.published || "n/a")}</td>
+        <td>${esc(s.retrieved_at || "n/a")}</td>
+      </tr>`).join("");
+    sourcesSheet = `
+      <div class="card cf-wide">
+        <h4>Sources</h4>
+        <table class="sources">
+          <tr><th>#</th><th>Title</th><th>Publisher</th><th>Published</th><th>Retrieved</th></tr>
+          ${sourcesRows || `<tr><td colspan="5">No sources retrieved.</td></tr>`}
+        </table>
+      </div>`;
+  }
+
+  const forensicsSheet = `
+    <div class="card${cf ? " cf-pin" : ""}">
+      <h4>${lbl("Forensic analysis", "Citation validation", "citation validation")}</h4>
+      <p>${esc(validation.summary || "Not validated.")}</p>
+      ${(validation.weak_support || []).length ? `<p class="error">Weak support: ${validation.weak_support.map((w) => esc(w.claim)).join(" | ")}</p>` : ""}
+      ${failed.length ? `<p class="error">Failed sources: ${failed.map((f) => esc(f.url)).join(", ")}</p>` : ""}
+      ${llmErrors.length ? `<p class="error">LLM issues: ${llmErrors.map((e) => esc(typeof e === "string" ? e : JSON.stringify(e))).join(" | ")}</p>` : ""}
+    </div>`;
+
+  const notesSheet = `
+    <div class="card">
+      <h4>${lbl("Investigator's notes", "Limitations", "limitations")}</h4>
+      ${L(report.limitations, "None.")}
+    </div>`;
+
+  const exportBar = `
+    <div class="export-bar cf-wide">
+      <a class="linkish" href="/research/${report.id}/export?format=markdown" style="text-decoration:none">
+        <button class="linkish">Export Markdown</button></a>
+      <a class="linkish" href="/research/${report.id}/export?format=json" style="text-decoration:none">
+        <button class="linkish">Export JSON</button></a>
+    </div>`;
+
+  mount.innerHTML = headerSheet + overviewSheet +
+    (report.matchup ? renderMatchup(report.matchup, cf) : "") +
+    boardHtml(report, cf) +
+    exhibitSheets + testimonySheets + contextSheets + sourcesSheet +
+    forensicsSheet + notesSheet + exportBar;
+
+  wireReport(mount);
+  requestAnimationFrame(redrawThreads);
+}
+
+function wireReport(mount) {
+  requestAnimationFrame(() => {
+    mount.querySelectorAll(".stat-fill").forEach((f) => {
+      f.style.width = Math.max(2, Number(f.dataset.w) || 0) + "%";
+    });
+  });
+
+  mount.querySelectorAll(".cite-btn").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const scope = btn.parentElement || mount;
+      const el = scope.querySelector(`#passage-${btn.dataset.finding}-${btn.dataset.cite}`);
+      if (el) el.classList.toggle("open");
+    });
+  });
+
+  mount.querySelectorAll(".cf-node.finding-node").forEach((node) => {
+    node.addEventListener("click", () => {
+      const target = mount.querySelector("#" + node.dataset.target);
+      if (!target) return;
+      target.scrollIntoView({ behavior: "smooth", block: "center" });
+      target.classList.remove("cf-flash");
+      void target.offsetWidth;
+      target.classList.add("cf-flash");
+      setTimeout(() => target.classList.remove("cf-flash"), 2600);
+    });
+  });
+}
+
+function startTheater() {
+  const question = $("r-question").value.trim();
+  if (!question) { $("r-result").innerHTML = '<div class="error">Please enter a research question.</div>'; return; }
+  const btn = $("r-btn");
+  btn.disabled = true;
+  const mount = $("r-result");
+  mount.innerHTML = "";
+  const theater = document.createElement("div");
+  theater.className = "theater";
+  mount.appendChild(theater);
+  const reportMount = document.createElement("div");
+  reportMount.className = "result cf-report";
+  mount.appendChild(reportMount);
+
+  let runId;
+  try { runId = crypto.randomUUID().replace(/-/g, ""); }
+  catch { runId = "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 12); }
+  const params = new URLSearchParams({ question, max_sources: String(Number($("r-max").value) || 6), run_id: runId });
+  const scope = $("r-scope").value.trim();
+  if (scope) params.set("scope", scope);
+  const es = new EventSource("/research/stream?" + params.toString());
+  let finished = false;
+
+  function finish() {
+    if (finished) return;
+    finished = true;
+    es.close();
+    btn.disabled = false;
+  }
+
+  es.onmessage = (e) => {
+    const ev = JSON.parse(e.data);
+    theater.querySelectorAll(".th-cursor").forEach((c) => c.remove());
+    switch (ev.type) {
+      case "plan": {
+        const chips = ev.queries.map((q, i) =>
+          `<span class="th-chip" style="animation-delay:${i * 90}ms">${esc(q)}</span>`).join("");
+        theater.appendChild(thRow("🧠",
+          `Planning search queries <span class="dim">(${ev.source === "llm" ? "LLM" : "fallback keywords"})</span>` +
+          `<div class="th-chips">${chips}</div>`));
+        break;
+      }
+      case "search":
+        theater.appendChild(thRow("🔍",
+          `<span class="dim">${esc(ev.engine)}</span> · "${esc(ev.query)}" → <b>${ev.count}</b> result${ev.count === 1 ? "" : "s"}`,
+          ev.count ? "" : "warn"));
+        break;
+      case "search_error":
+        theater.appendChild(thRow("⚠️",
+          `<span class="dim">${esc(ev.engine)}</span> failed on "${esc(ev.query)}" <span class="dim">${esc((ev.error || "").slice(0, 80))}</span>`,
+          "warn"));
+        break;
+      case "select": {
+        const rejected = ev.rejected || [];
+        const chips = ev.selected.map((s, i) =>
+          `<span class="th-chip green" style="animation-delay:${i * 70}ms" title="${esc(s.url)}">${esc(s.domain)} <span class="score">rel ${s.score}</span></span>`).join("");
+        const rejects = rejected.map((r) =>
+          `<div class="th-reject">${esc(r.title || r.url)} <span class="reason">✗ ${esc(r.reason)}</span></div>`).join("");
+        const more = ev.rejected_total > rejected.length
+          ? `<div class="th-reject" style="text-decoration:none;opacity:1">…and ${ev.rejected_total - rejected.length} more</div>` : "";
+        theater.appendChild(thRow("🎯",
+          `Scored <b>${ev.candidates}</b> candidates → kept <b>${ev.selected.length}</b> source${ev.selected.length === 1 ? "" : "s"}` +
+          `<div class="th-chips">${chips}</div>` +
+          (rejects ? `<div class="th-rejects">${rejects}${more}</div>` : "")));
+        break;
+      }
+      case "extract":
+        if (ev.status === "ok") {
+          theater.appendChild(thRow("📄",
+            `${esc(ev.title)} <span class="dim">— ${ev.passages} passages · ${fmtChars(ev.chars)} chars</span>`, "ok"));
+        } else {
+          theater.appendChild(thRow("✗",
+            `Could not retrieve <span class="dim">${esc(ev.url)}</span> <span class="dim">${esc((ev.error || "").slice(0, 70))}</span>`, "bad"));
+        }
+        break;
+      case "status":
+        theater.appendChild(thRow("⏳", `${esc(ev.message)}<span class="th-cursor"></span>`));
+        break;
+      case "synthesize":
+        theater.appendChild(thRow("🧩",
+          `Report synthesized <span class="tag ${esc(ev.mode)}">${esc(ev.mode)}</span>`,
+          ev.mode === "fallback" ? "warn" : "ok"));
+        break;
+      case "matchup":
+        if (ev.status === "done") theater.appendChild(thRow("⚔️", "Head-to-head card built", "ok"));
+        else if (ev.status === "skipped") theater.appendChild(thRow("⚔️", "Comparison detected, but no LLM available — card skipped", "warn"));
+        else theater.appendChild(thRow("⚔️", "Comparison card could not be built (see llm_errors in report)", "warn"));
+        break;
+      case "validate":
+        theater.appendChild(thRow("✅", esc(ev.summary), "ok"));
+        break;
+      case "done":
+        theater.appendChild(thRow("🏁", `Done — report <b>#${ev.report_id}</b> saved`, "ok"));
+        renderReport(ev.report, reportMount);
+        finish();
+        break;
+      case "error":
+        theater.appendChild(thRow("💥", esc(ev.message), "bad"));
+        finish();
+        break;
+    }
+    const last = theater.lastElementChild;
+    if (last) last.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  };
+
+  es.onerror = () => {
+    if (finished) return;
+    theater.appendChild(thRow("📡", "Connection lost — the research may still finish in the background. Check the <b>Reports</b> tab.", "bad"));
+    finish();
+  };
+}
+
+async function loadReports() {
+  $("reports-result").innerHTML = '<div class="status">Loading…</div>';
+  try {
+    const res = await fetch("/research");
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    if (!data.reports.length) {
+      $("reports-result").innerHTML = '<div class="status">No reports yet. Run a research task first.</div>';
+      return;
+    }
+    $("reports-result").innerHTML = data.reports.map((r) => `
+      <div class="card session-row" data-id="${r.id}">
+        <h3>${esc(r.question)}</h3>
+        <div class="meta">
+          <span class="tag ${esc(r.synthesis_source)}">${esc(r.synthesis_source)}</span>
+          #${r.id} · ${esc(r.created_at)} · ${r.num_sources} sources${r.scope ? " · " + esc(r.scope) : ""}
+        </div>
+      </div>`).join("");
+    document.querySelectorAll(".session-row").forEach((row) => {
+      row.addEventListener("click", async () => {
+        const res2 = await fetch("/research/" + row.dataset.id);
+        const report = await res2.json();
+        $("reports-result").innerHTML = `<div class="rep-open"><button class="linkish" id="back-btn" style="margin-bottom:12px">← Back to list</button><div id="report-mount"></div></div>`;
+        renderReport(report, $("report-mount"));
+        $("back-btn").addEventListener("click", loadReports);
+      });
+    });
+  } catch (err) {
+    $("reports-result").innerHTML = `<div class="error">Error: ${esc(err.message)}</div>`;
+  }
+}
+
+$("r-btn").addEventListener("click", startTheater);
+$("reports-btn").addEventListener("click", loadReports);
+$("cf-toggle").addEventListener("click", () => {
+  try { localStorage.setItem(CF_KEY, cfEnabled() ? "0" : "1"); } catch {}
+  updateCfToggle();
+  rerenderLast();
+});
+
+$("s-btn").addEventListener("click", async () => {
+  const query = $("s-query").value.trim();
+  if (!query) { $("s-result").innerHTML = '<div class="error">Please enter a query.</div>'; return; }
+  const btn = $("s-btn");
+  btn.disabled = true;
+  $("s-result").innerHTML = '<div class="status">Searching DuckDuckGo and Wikipedia…</div>';
+  try {
+    const res = await fetch("/search", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ query, limit: Number($("s-limit").value) || 5 }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || res.statusText);
+    const items = data.results.map((r) => `
+      <div class="card">
+        <h3><a href="${esc(r.url)}" target="_blank" rel="noopener">${esc(r.title)}</a></h3>
+        <div class="meta"><span class="tag ${r.search_source === "wikipedia" ? "wiki" : "ddg"}">${r.search_source}</span></div>
+        <p>${esc(r.snippet)}</p>
+      </div>`).join("");
+    const errNote = Object.keys(data.errors || {}).length
+      ? `<div class="error">Some sources failed: ${esc(Object.keys(data.errors).join(", "))}</div>` : "";
+    $("s-result").innerHTML = `<div class="status">${data.count} results</div>${items}${errNote}`;
+  } catch (err) {
+    $("s-result").innerHTML = `<div class="error">Error: ${esc(err.message)}</div>`;
+  } finally {
+    btn.disabled = false;
+  }
+});
+
+updateCfToggle();
+fetchHealth();
+</script>
+</body>
+</html>
